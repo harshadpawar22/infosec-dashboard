@@ -1,0 +1,64 @@
+# Run the dashboard.
+#   Demo (no CyberArk, no DB):     docker compose up --build
+#   With SQL Server (production):  docker compose --profile prod up --build
+#
+# For production, also set AUTH_MODE + the CyberArk SAML/OIDC vars below
+# (or point the app at an external .env file).
+
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      # ---- demo defaults (works with zero infrastructure) ----
+      AUTH_MODE: demo                       # demo | saml | oidc
+      SESSION_SECRET: change-me-in-production
+      APP_BASE_URL: http://localhost:8080
+
+      # ---- production: SQL Server (uncomment, and enable the db service / prod profile) ----
+      # DB_SERVER: db
+      # DB_PORT: "1433"
+      # DB_NAME: infosec
+      # DB_USER: sa
+      # DB_PASSWORD: Your_Strong_Pass1
+      # DB_ENCRYPT: "true"
+      # DB_TRUST_CERT: "true"
+
+      # ---- production: CyberArk Identity via OIDC (recommended) ----
+      # AUTH_MODE: oidc
+      # OIDC_ISSUER: https://<tenant>.id.cyberark.cloud/<app-path>
+      # OIDC_CLIENT_ID: your-client-id
+      # OIDC_CLIENT_SECRET: your-client-secret
+      # OIDC_CALLBACK_URL: https://dashboard.yourbank.internal/auth/callback
+      # OIDC_GROUP_CLAIM: groups
+
+      # ---- or CyberArk Identity via SAML ----
+      # AUTH_MODE: saml
+      # SAML_ENTRY_POINT: https://<tenant>.id.cyberark.cloud/...
+      # SAML_ISSUER: infosec-dashboard
+      # SAML_CALLBACK_URL: https://dashboard.yourbank.internal/auth/callback
+      # SAML_IDP_CERT: "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----"
+
+      # ---- RBAC: map your CyberArk groups to roles ----
+      # ROLE_LEAD_GROUP: INFOSEC-LEADS
+      # ROLE_ANALYST_GROUP: INFOSEC-ANALYSTS
+      # ROLE_STAKEHOLDER_GROUP: INFOSEC-STAKEHOLDERS
+    restart: unless-stopped
+    # depends_on: [db]   # enable when DB_SERVER points at the db service
+
+  # SQL Server — only starts with the "prod" profile.
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: Your_Strong_Pass1
+    ports:
+      - "1433:1433"
+    volumes:
+      - mssql_data:/var/opt/mssql
+    profiles: ["prod"]
+    restart: unless-stopped
+
+volumes:
+  mssql_data:
